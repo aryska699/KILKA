@@ -24,6 +24,36 @@ jobs:
       - name: Build mod
         run: |
           unzip -q "pvptrainer-fabric-1.21.4-fixed (1).zip" -d source
+          python3 - <<'PY'
+          from pathlib import Path
+
+          aim_path = Path("source/src/main/java/com/pvptrainer/module/AimAssistModule.java")
+          aim = aim_path.read_text()
+          aim_replacements = (
+              ("import net.minecraft.entity.LivingEntity;\n",
+               "import net.minecraft.entity.LivingEntity;\nimport net.minecraft.entity.mob.MobEntity;\n"),
+              ("if (!(entity instanceof PlayerEntity) && !living.isMobOrNaturalMob()) {",
+               "if (!(entity instanceof PlayerEntity) && !(entity instanceof MobEntity)) {"),
+          )
+          for old, new in aim_replacements:
+              if aim.count(old) != 1:
+                  raise SystemExit(f"Expected exactly one occurrence in {aim_path}: {old}")
+              aim = aim.replace(old, new, 1)
+          aim_path.write_text(aim)
+
+          trigger_path = Path("source/src/main/java/com/pvptrainer/module/TriggerBotModule.java")
+          trigger = trigger_path.read_text()
+          trigger_replacements = (
+              ("import net.minecraft.entity.LivingEntity;\n",
+               "import net.minecraft.entity.LivingEntity;\nimport net.minecraft.entity.effect.StatusEffects;\n"),
+              ("!player.hasBlindness()", "!player.hasStatusEffect(StatusEffects.BLINDNESS)"),
+          )
+          for old, new in trigger_replacements:
+              if trigger.count(old) != 1:
+                  raise SystemExit(f"Expected exactly one occurrence in {trigger_path}: {old}")
+              trigger = trigger.replace(old, new, 1)
+          trigger_path.write_text(trigger)
+          PY
           gradle -p source build --no-daemon
 
       - uses: actions/upload-artifact@v4
